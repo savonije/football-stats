@@ -6,6 +6,9 @@ test.describe('Goal banner', () => {
     let matchUrl = '';
 
     test.beforeEach(async ({ page }) => {
+        // Keeps time running, so Firebase works as usual, but lets the test
+        // jump the banner's 10s and 20s timers instead of waiting them out.
+        await page.clock.install();
         await login(page);
     });
 
@@ -15,9 +18,7 @@ test.describe('Goal banner', () => {
     });
 
     test('celebrates our goals, not the opponent', async ({ page }) => {
-        // The banner runs on real timers: 10s of "Goal!", 20s until it closes.
-        test.slow();
-
+        // "Goal!" for 10s, then the scorer, closing 20s after the goal.
         matchUrl = await createMatch(page, uniqueLabel('E2E banner'));
         await page.getByRole('button', { name: 'Start wedstrijd' }).click();
 
@@ -64,6 +65,7 @@ test.describe('Goal banner', () => {
         let scorer = '';
 
         await test.step('a goal by one of ours restarts it', async () => {
+            await page.clock.fastForward(5_000);
             await page
                 .getByRole('button', { name: 'Doelpunt voor toevoegen' })
                 .click();
@@ -78,17 +80,23 @@ test.describe('Goal banner', () => {
             await expect(word('Goal!').first()).toBeAttached();
         });
 
+        // Each check comes 2s after the own goal's timers would have fired,
+        // had the second goal not restarted them.
         await test.step('"Goal!" makes way for the scorer', async () => {
-            await expect(word(scorer).first()).toBeAttached({
-                timeout: 15_000,
-            });
+            await page.clock.fastForward(7_000);
+            await expect(word('Goal!').first()).toBeAttached();
+
+            await page.clock.fastForward(3_000);
+            await expect(word(scorer).first()).toBeAttached();
             await expect(word('Goal!')).toHaveCount(0);
         });
 
         await test.step('the banner closes again', async () => {
-            await expect(banner).not.toContainText('Doelpunt', {
-                timeout: 15_000,
-            });
+            await page.clock.fastForward(7_000);
+            await expect(banner).toContainText('Doelpunt');
+
+            await page.clock.fastForward(3_000);
+            await expect(banner).not.toContainText('Doelpunt');
         });
     });
 });
