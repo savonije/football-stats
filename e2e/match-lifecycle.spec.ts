@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import dayjs from 'dayjs';
 
 import {
     acceptConfirm,
@@ -58,6 +59,49 @@ test.describe('Match timer lifecycle', () => {
         const second = await serverInfo();
         await expect(second.info).not.toContainText('Aftrap');
         await second.other.close();
+    });
+
+    test('asks before editing a match played over two weeks ago', async ({
+        page,
+    }) => {
+        // A day of its own, and a home match so the driving rota ignores it.
+        matchUrl = await createMatch(page, uniqueLabel('E2E oud'), {
+            date: dayjs().subtract(20, 'day').format('YYYY-MM-DD'),
+        });
+
+        const confirmation = page.getByRole('alertdialog');
+        const editDialog = page.getByRole('dialog', {
+            name: 'Wedstrijd bewerken',
+        });
+        const openEdit = async () => {
+            await page.getByRole('button', { name: 'Meer opties' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Wedstrijd bewerken' })
+                .click();
+            await expect(confirmation).toContainText(
+                'langer dan 2 weken geleden gespeeld',
+            );
+        };
+
+        await openEdit();
+        await confirmation.getByRole('button', { name: 'Annuleren' }).click();
+        await expect(confirmation).toBeHidden();
+        await expect(editDialog).toBeHidden();
+
+        await openEdit();
+        await acceptConfirm(page, 'Bewerken');
+        await expect(editDialog).toBeVisible();
+        await editDialog.getByRole('button', { name: 'Annuleren' }).click();
+        await expect(editDialog).toBeHidden();
+
+        // A player's statistics are guarded the same way.
+        await page
+            .getByRole('button', { name: 'Statistieken bewerken' })
+            .first()
+            .click();
+        await expect(confirmation).toContainText(
+            'langer dan 2 weken geleden gespeeld',
+        );
     });
 
     test('pauses and resumes the clock for every viewer', async ({ page }) => {
