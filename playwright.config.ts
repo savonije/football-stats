@@ -8,7 +8,7 @@ for (const [name, value] of Object.entries(
     process.env[name] ??= value;
 }
 
-// Not 4173, so a hand-started `npm run preview` is never reused by accident.
+// Not 4173, so a hand-started `pnpm run preview` is never reused by accident.
 const PORT = 4174;
 
 export default defineConfig({
@@ -40,7 +40,7 @@ export default defineConfig({
     ],
     webServer: [
         {
-            command: 'npm run emulators',
+            command: 'pnpm run emulators',
             // The CLI starts Auth after Firestore, so this waits for both.
             url: 'http://127.0.0.1:9099',
             reuseExistingServer: !process.env.CI,
@@ -49,7 +49,7 @@ export default defineConfig({
             gracefulShutdown: { signal: 'SIGINT', timeout: 10_000 },
         },
         {
-            command: `npm run build:e2e && npm run preview -- --port ${PORT} --strictPort`,
+            command: `pnpm run build:e2e && pnpm run preview --port ${PORT} --strictPort`,
             url: `http://localhost:${PORT}`,
             reuseExistingServer: !process.env.CI,
             timeout: 180_000,

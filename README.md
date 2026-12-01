@@ -39,7 +39,7 @@ Built with **Vite+**, styled with **Tailwind CSS** and **Nuxt UI**, powered by *
 
 ### Prerequisites
 
-Make sure you have [Node.js](https://nodejs.org/) and npm installed. The version is pinned in `.nvmrc` (read by `nvm use` and CI) and `engines.node` in `package.json` (read by `vp`) — currently **Node 26**. Bump both together.
+Make sure you have [Node.js](https://nodejs.org/) and the [Vite+ CLI](https://viteplus.dev/guide/) (`vp`) installed; it fetches the pinned pnpm itself, or install [pnpm](https://pnpm.io/installation) directly. The version is pinned in `.nvmrc` (read by `nvm use` and CI) and `engines.node` in `package.json` (read by `vp`) — currently **Node 26**. Bump both together.
 
 ### Installation
 
@@ -59,10 +59,10 @@ vp dev
 
 ```sh
 # Type-check, build, and minify
-npm run build
+pnpm run build
 ```
 
-`npm run build` runs `vue-tsc` and `vp build` in parallel; `vp build` alone skips the type check.
+`pnpm run build` runs `vue-tsc` and `vp build` in parallel; `vp build` alone skips the type check.
 
 ### Linting & Formatting
 
@@ -73,8 +73,8 @@ vp check --fix
 # Or individually
 vp fmt
 vp lint --fix
-npm run type-check     # vue-tsc, which understands .vue better than the built-in
-npm run knip           # unused files, exports and dependencies (CI fails on any finding)
+pnpm run type-check     # vue-tsc, which understands .vue better than the built-in
+pnpm run knip           # unused files, exports and dependencies (CI fails on any finding)
 ```
 
 ### Testing
@@ -82,11 +82,11 @@ npm run knip           # unused files, exports and dependencies (CI fails on any
 End-to-end tests use [Playwright](https://playwright.dev/) and live in `e2e/`. Playwright builds and serves the app itself on port 4174, so there is no dev server to start first.
 
 ```sh
-npx playwright install chromium            # once, to get the browser
+pnpm exec playwright install chromium             # once, to get the browser
 
-npm run test                               # run all e2e tests
-npx playwright test e2e/home.spec.ts       # a single file
-npx playwright test -g "shows top scorers" # by test title
+pnpm run test                                     # run all e2e tests
+pnpm exec playwright test e2e/home.spec.ts        # a single file
+pnpm exec playwright test -g "shows top scorers"  # by test title
 ```
 
 The tests run against the [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite), which Playwright starts and seeds itself, so they need no Firebase project, no credentials and no `.env`. Each run starts from an empty database with one seeded season, six players and a test user. Nothing is written to staging or production.
@@ -98,7 +98,7 @@ brew install openjdk@21
 echo 'export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"' >> ~/.zshrc
 ```
 
-To skip the emulator startup on every run, keep `npm run emulators` running in a second terminal; Playwright reuses it.
+To skip the emulator startup on every run, keep `pnpm run emulators` running in a second terminal; Playwright reuses it.
 
 ---
 
@@ -154,7 +154,7 @@ Replace each `""` with a Firebase project ID — see `.firebaserc.example`. A ba
 ### 4. Deploy
 
 ```sh
-npm run build
+pnpm run build
 firebase deploy
 ```
 

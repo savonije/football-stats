@@ -24,8 +24,8 @@ reach for them first, every time.
   **`@theme { … }`** block in that same file.
 - **No class prefix.** Use plain utilities (`flex`, `text-sm`, `bg-white`).
 - `@` is aliased to `src/`. CSS partials are imported with `@import '@/styles/…'`.
-- **prettier-plugin-tailwindcss** sorts class lists automatically. Don't hand-order
-  classes; run `npm run prettier` after editing and let it sort.
+- `vp fmt` (oxfmt, `sortTailwindcss`) sorts class lists automatically. Don't hand-order
+  classes; run `vp fmt` after editing and let it sort.
 - Templates are indented with **4 spaces**. Vue 3 `<script setup lang="ts">` + Composition API.
 
 ## 1. Use scale utilities, not arbitrary px
@@ -172,4 +172,4 @@ later class, so a cap set on the base slot is silently dropped.
 3. Reach for the scale utility or theme token. Only fall back to `[arbitrary]` when
    nothing fits, and prefer adding a token to `@theme` for anything recurring.
 4. Use Tailwind responsive breakpoints (`xs/sm/md/lg/xl`) for layout, per `CLAUDE.md`. `xs` (24rem) is a project token for splitting small and larger phones.
-5. Run `npm run prettier` (sorts classes) and `npm run type-check` after edits.
+5. Run `vp fmt` (sorts classes) and `pnpm run type-check` after edits.

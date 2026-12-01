@@ -10,33 +10,42 @@ Vite+ notes; `vp help` and `vp <command> --help` list everything.
 
 ```bash
 vp dev               # dev server with hot-reload
-vp build             # production build (npm run build adds type-check in parallel)
+vp build             # production build (pnpm run build adds type-check in parallel)
 vp check             # fmt + lint + type check — the validation loop, --fix to apply
 vp fmt               # format (oxfmt); vp lint --fix lints (oxlint)
-npm run type-check   # vue-tsc --build type checking
-npm run test         # Playwright end-to-end tests (vp run test)
-npm run test:unit    # Vitest unit tests (vp test run), CI runs these in the check job
-npm run knip         # find unused files, exports and dependencies
+pnpm run type-check  # vue-tsc --build type checking
+pnpm run test        # Playwright end-to-end tests (vp run test)
+pnpm run test:unit   # Vitest unit tests (vp test run), CI runs these in the check job
+pnpm run knip        # find unused files, exports and dependencies
 ```
 
 `vp <name>` runs a Vite+ built-in, `vp run <name>` runs a `package.json` script —
 `vp test` is the Vitest built-in, `vp run test` is Playwright.
 
-The Node version is pinned in `.nvmrc` (read by `nvm use` and the CI `setup-node`)
+The Node version is pinned in `.nvmrc` (read by `nvm use` and the CI `setup-vp` step)
 and in `engines.node` in `package.json`, which is what `vp` resolves — vp checks
 `engines.node` before `.nvmrc`. Bump both together, and keep `engines.node` as
 narrow as the pin (`^26.0.0`, not `>=26`), or vp silently picks a different Node
 than nvm and CI. There is deliberately no `.node-version`: vp would read it first,
 so it would just be a third copy to keep in sync.
 
-Playwright tests live in `e2e/` and run against the **Firebase Local Emulator Suite** (Auth + Firestore), never a real project. `playwright.config.ts` starts two web servers itself: `npm run emulators` (project `demo-football-stats`, Firestore on **8180**, Auth on **9099**, set in the `emulators` block of `firebase.json`) and a preview build on port **4174** (`npm run build:e2e && npm run preview`). `build:e2e` builds with `--mode emulator`, so `.env.emulator` (committed, no secrets) overrides `.env` and sets `VITE_FIREBASE_EMULATOR=true`, which makes `src/firebase/index.ts` connect to the emulators. A `demo-` project ID has no real backend at all, so nothing in a test run can reach staging or production. Run a single spec/test:
+The package manager is **pnpm**, declared in `devEngines.packageManager` (which is
+also what makes `npm install` refuse to run here). pnpm 11+ reads nothing but
+auth/registry from `.npmrc` and ignores `package.json#pnpm`, so every install
+setting lives in `pnpm-workspace.yaml`: the `vite@*` → vite-plus-core override
+(bump it together with `vite-plus`, or `vp dev` fails on a core mismatch), the
+3-day `minimumReleaseAge` cooldown, and `allowBuilds`, where every dependency
+build script is denied. A new dependency that wants one fails the install until
+it is listed there.
+
+Playwright tests live in `e2e/` and run against the **Firebase Local Emulator Suite** (Auth + Firestore), never a real project. `playwright.config.ts` starts two web servers itself: `pnpm run emulators` (project `demo-football-stats`, Firestore on **8180**, Auth on **9099**, set in the `emulators` block of `firebase.json`) and a preview build on port **4174** (`pnpm run build:e2e && pnpm run preview`). `build:e2e` builds with `--mode emulator`, so `.env.emulator` (committed, no secrets) overrides `.env` and sets `VITE_FIREBASE_EMULATOR=true`, which makes `src/firebase/index.ts` connect to the emulators. A `demo-` project ID has no real backend at all, so nothing in a test run can reach staging or production. Run a single spec/test:
 
 ```bash
-npx playwright test e2e/home.spec.ts            # one file
-npx playwright test -g "shows top scorers"      # by test title
+pnpm exec playwright test e2e/home.spec.ts            # one file
+pnpm exec playwright test -g "shows top scorers"      # by test title
 ```
 
-The emulator needs **Java 21+** (`brew install openjdk@21`, then put `/opt/homebrew/opt/openjdk@21/bin` on `PATH`); CI installs it with `actions/setup-java`. Two startup details in `playwright.config.ts` matter. The readiness URL is Auth's (9099), because the CLI brings Firestore up first. And `gracefulShutdown` sends `SIGINT`: a hard kill stops the Node CLI but orphans the Java Firestore process on 8180, which the next run then reuses without Auth beside it. With `reuseExistingServer` you can keep `npm run emulators` running between runs locally.
+The emulator needs **Java 21+** (`brew install openjdk@21`, then put `/opt/homebrew/opt/openjdk@21/bin` on `PATH`); CI installs it with `actions/setup-java`. Two startup details in `playwright.config.ts` matter. The readiness URL is Auth's (9099), because the CLI brings Firestore up first. And `gracefulShutdown` sends `SIGINT`: a hard kill stops the Node CLI but orphans the Java Firestore process on 8180, which the next run then reuses without Auth beside it. With `reuseExistingServer` you can keep `pnpm run emulators` running between runs locally.
 
 `e2e/global-setup.ts` wipes both emulators through their REST endpoints at the start of every run, creates the test user (`E2E_EMAIL`/`E2E_PASSWORD` in `e2e/helpers/app.ts`, which exist only there), and seeds:
 
@@ -73,9 +82,9 @@ Knip (`knip.json`) runs on its auto-detected defaults — it picks up the Vite, 
 
 Config comes from `VITE_*` env vars (see `.env.example`): Firebase credentials plus `VITE_CLUBNAME`. There is no hardcoded config in source. `.env` points at the **staging** project and `.env.production` at production; the e2e build ignores both in favour of `.env.emulator`, so the Playwright CI job needs no secrets.
 
-`npm run type-check` covers `e2e/**` too (it is in `tsconfig.node.json`), so spec type errors surface before the suite runs. `vp fmt` formats the whole repo — `src/`, `e2e/` and the root configs alike — so e2e specs are held to the same style as source.
+`pnpm run type-check` covers `e2e/**` too (it is in `tsconfig.node.json`), so spec type errors surface before the suite runs. `vp fmt` formats the whole repo — `src/`, `e2e/` and the root configs alike — so e2e specs are held to the same style as source.
 
-CI (`.github/workflows/`) runs `check` (`vp check`: format, lint and type check, followed by `npm run type-check` — vp check only type-checks `.ts` files, so vue-tsc is what checks `.vue` files), `knip`, and the Playwright suite on every push/PR to `main` — run `vp check --fix` before handing work off, or CI will fail on formatting alone. A `vp staged` pre-commit hook (`.vite-hooks/pre-commit`, installed by the `prepare` script) runs `vp check --fix` on staged files, so most of this is caught before the push. `knip` currently passes clean and exits non-zero on any finding, so don't leave unused files or exports behind — an internal e2e helper should stay unexported rather than become an unused export.
+CI (`.github/workflows/`) runs `check` (`vp check`: format, lint and type check, followed by `pnpm run type-check` — vp check only type-checks `.ts` files, so vue-tsc is what checks `.vue` files), `knip`, and the Playwright suite on every push/PR to `main` — run `vp check --fix` before handing work off, or CI will fail on formatting alone. A `vp staged` pre-commit hook (`.vite-hooks/pre-commit`, installed by the `prepare` script) runs `vp check --fix` on staged files, so most of this is caught before the push. `knip` currently passes clean and exits non-zero on any finding, so don't leave unused files or exports behind — an internal e2e helper should stay unexported rather than become an unused export.
 
 ### Home screen install
 
@@ -83,7 +92,7 @@ CI (`.github/workflows/`) runs `check` (`vp check`: format, lint and type check,
 
 `public/icons/*` are committed build artefacts, generated once from `public/images/logo.webp` with a throwaway `sharp` script. The crest is blue line art on solid white with no alpha, so the icons are made by using the logo's inverted (and normalised) luminance as an alpha mask over a `#27428a` field — that is what turns it into a white crest on club blue. Regenerate at 180 (`apple-touch-icon.png`), 192 and 512 px, with the artwork at 64% of the canvas so it stays inside the Android maskable safe zone.
 
-Releases go through the `deploy` skill (`.claude/skills/deploy/SKILL.md`): bump semver → tag → GitHub release → `npm run build` → `firebase deploy`. Don't run a bare `firebase deploy` for a production release.
+Releases go through the `deploy` skill (`.claude/skills/deploy/SKILL.md`): bump semver → tag → GitHub release → `pnpm run build` → `firebase deploy`. Don't run a bare `firebase deploy` for a production release.
 
 ## Architecture
 

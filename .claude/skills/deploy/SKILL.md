@@ -5,7 +5,7 @@ description: >-
     prod", "ship a release", "cut a new version", "/deploy"). Runs the full production
     release flow: bump the semver, create and push a git tag, publish a GitHub release
     with a written summary of the changes, build, and deploy to Firebase Hosting. Do NOT
-    trigger for `npm run dev`, preview builds, or non-production work.
+    trigger for `pnpm run dev`, preview builds, or non-production work.
 ---
 
 # Deploy to production
@@ -17,10 +17,10 @@ on top of a failed step.
 ## Facts (don't re-derive)
 
 - Version is tracked in `package.json` (`version` field). Tags follow the `vX.Y.Z`
-  convention (e.g. `v3.2.0`) — `npm version` produces exactly this.
+  convention (e.g. `v3.2.0`) — `pnpm version` produces exactly this.
 - Production is **Firebase Hosting**, serving the `dist/` folder (see `firebase.json`).
   `firebase` CLI is installed at `/usr/local/bin/firebase`.
-- The repo builds with `npm run build` (runs `type-check` + `vp build` into `dist/`).
+- The repo builds with `pnpm run build` (runs `type-check` + `vp build` into `dist/`).
 - Remote is `origin` → `github.com/savonije/football-stats`.
 - Production releases go out from the **`main`** branch.
 
@@ -28,7 +28,7 @@ on top of a failed step.
 
 Run these and confirm each before proceeding:
 
-1. **Clean tree** — `git status --porcelain` must be empty. `npm version` refuses to run
+1. **Clean tree** — `git status --porcelain` must be empty. `pnpm version` refuses to run
    with uncommitted changes; don't `--force` past it. If dirty, stop and ask the user.
 2. **On `main` and synced** — `git branch --show-current` should be `main`, and
    `git fetch && git status` should show up to date with `origin/main`. If the user is on
@@ -60,7 +60,7 @@ Ask the user (or read from the skill args) which bump to apply, following semver
 Then run:
 
 ```bash
-npm version <patch|minor|major> -m "chore(release): %s"
+pnpm version <patch|minor|major> -m "chore(release): %s"
 ```
 
 This bumps `package.json`, creates a release commit, and creates the `vX.Y.Z` tag in one
@@ -175,11 +175,11 @@ So before amending, append the link to the notes file yourself, or you'll silent
 ## Phase 4 — Build and deploy
 
 ```bash
-npm run build      # type-check + vp build → dist/. If this fails, STOP.
+pnpm run build     # type-check + vp build → dist/. If this fails, STOP.
 firebase deploy    # deploys dist/ to Firebase Hosting and firestore.rules
 ```
 
-If `npm run build` fails **after** the tag/release were already created, don't leave prod
+If `pnpm run build` fails **after** the tag/release were already created, don't leave prod
 half-shipped: report the failure, and note that the tag/release exist but nothing was
 deployed. Fix forward with a follow-up patch release rather than deleting the tag, unless
 the user explicitly asks to roll it back.

@@ -25,6 +25,7 @@
     },
     "dependencies": {
         "@iconify-json/lucide": "^1.2.158",
+        "@internationalized/date": "^3.12.4",
         "@nuxt/ui": "^4.13.0",
         "@tanstack/vue-table": "^8.21.3",
         "@tiptap/extension-table": "^3.35.0",
@@ -52,24 +53,11 @@
         "vue-router": "^5.5.1",
         "vue-tsc": "^3.3.14"
     },
-    "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-        "@grpc/grpc-js": "^1.14.0",
-        "superstatic": "^11.1.0"
-    },
     "devEngines": {
         "packageManager": {
-            "name": "npm",
-            "version": ">=11.13.0",
+            "name": "pnpm",
+            "version": "^12.25.0",
             "onFail": "download"
         }
-    },
-    "allowScripts": {
-        "@firebase/util": false,
-        "vue-demi": false,
-        "esbuild": false,
-        "protobufjs": false,
-        "re2": false,
-        "fsevents": false
     }
 }

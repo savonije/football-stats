@@ -1,0 +1,15 @@
+engineStrict: true
+# 3 days, in minutes: a hijacked release is usually pulled before then.
+minimumReleaseAge: 4320
+
+overrides:
+    'vite@*': 'npm:@voidzero-dev/vite-plus-core@8.3.8000'
+    '@grpc/grpc-js': '^1.14.0'
+    superstatic: '^11.1.0'
+
+allowBuilds:
+    '@firebase/util': false
+    fsevents: false
+    protobufjs: false
+    re2: false
+    vue-demi: false
