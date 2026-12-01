@@ -24,7 +24,9 @@ test('splits a season into periods that filter the stats', async ({ page }) => {
     await dialog.getByRole('combobox').first().click();
     await page.getByRole('option', { name: ARCHIVED_SEASON }).click();
 
-    // A retry finds the periods the failed attempt saved.
+    // A retry finds the periods the failed attempt saved. Counting them before
+    // the form shows the archived season would find none and leave them in.
+    await expect(dialog.getByPlaceholder('Bijv. JO10')).toHaveValue('JO8-1');
     const remove = dialog.getByRole('button', { name: 'Periode verwijderen' });
     while (await remove.count()) await remove.first().click();
 
