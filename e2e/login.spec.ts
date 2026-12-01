@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { login, openMenu } from './helpers/app';
+
 const submit = async (page: Page, email: string, password: string) => {
     await page.getByTestId('input-email').fill(email);
     await page.getByTestId('input-password').fill(password);
@@ -44,4 +46,23 @@ test.describe('Login errors', () => {
             { timeout: 10_000 },
         );
     });
+});
+
+test('signs out and drops the coach-only menu', async ({ page }) => {
+    await login(page);
+    await openMenu(page);
+    await expect(
+        page.getByRole('button', { name: 'Instellingen' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Uitloggen' }).click();
+    await expect(
+        page.getByRole('listitem').filter({ hasText: 'Je bent uitgelogd' }),
+    ).toBeVisible();
+
+    await openMenu(page);
+    await expect(page.getByRole('link', { name: 'Inloggen' })).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Instellingen' }),
+    ).toHaveCount(0);
 });
