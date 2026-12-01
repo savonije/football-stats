@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import dayjs from 'dayjs';
 
 import {
     acceptConfirm,
     createMatch,
     deleteMatch,
     login,
+    openMenu,
     uniqueLabel,
 } from './helpers/app';
 
@@ -57,6 +59,98 @@ test.describe('Match timer lifecycle', () => {
         const second = await serverInfo();
         await expect(second.info).not.toContainText('Aftrap');
         await second.other.close();
+    });
+
+    test('asks before editing a match played over two weeks ago', async ({
+        page,
+    }) => {
+        // A day of its own, and a home match so the driving rota ignores it.
+        matchUrl = await createMatch(page, uniqueLabel('E2E oud'), {
+            date: dayjs().subtract(20, 'day').format('YYYY-MM-DD'),
+        });
+
+        const confirmation = page.getByRole('alertdialog');
+        const editDialog = page.getByRole('dialog', {
+            name: 'Wedstrijd bewerken',
+        });
+        const openEdit = async () => {
+            await page.getByRole('button', { name: 'Meer opties' }).click();
+            await page
+                .getByRole('menuitem', { name: 'Wedstrijd bewerken' })
+                .click();
+            await expect(confirmation).toContainText(
+                'langer dan 2 weken geleden gespeeld',
+            );
+        };
+
+        await openEdit();
+        await confirmation.getByRole('button', { name: 'Annuleren' }).click();
+        await expect(confirmation).toBeHidden();
+        await expect(editDialog).toBeHidden();
+
+        await openEdit();
+        await acceptConfirm(page, 'Bewerken');
+        await expect(editDialog).toBeVisible();
+        await editDialog.getByRole('button', { name: 'Annuleren' }).click();
+        await expect(editDialog).toBeHidden();
+
+        // A player's statistics are guarded the same way.
+        await page
+            .getByRole('button', { name: 'Statistieken bewerken' })
+            .first()
+            .click();
+        await expect(confirmation).toContainText(
+            'langer dan 2 weken geleden gespeeld',
+        );
+    });
+
+    test('pauses and resumes the clock for every viewer', async ({ page }) => {
+        // Jumps time instead of waiting minutes; createMatch's goto loads it.
+        await page.clock.install();
+        matchUrl = await createMatch(page, uniqueLabel('E2E pauze'));
+
+        const hero = page.getByTestId('match-hero');
+        const clock = page.getByTestId('match-clock');
+        const seconds = async () => {
+            const [minutes = 0, secs = 0] = (await clock.innerText())
+                .split(':')
+                .map(Number);
+            return minutes * 60 + secs;
+        };
+
+        await page.getByRole('button', { name: 'Start wedstrijd' }).click();
+        await page.clock.fastForward(60_000);
+        await expect(clock).toHaveText(/^1:0\d$/);
+
+        await page.getByRole('button', { name: 'Pauzeren' }).click();
+        await expect(hero).toContainText('Gepauzeerd');
+        await expect(hero).toContainText('klok staat stil');
+        const frozen = await clock.innerText();
+
+        await test.step('a second viewer sees the same stopped clock', async () => {
+            // Its own Firestore client and its own, unjumped clock: a paused
+            // match reads only the stored timestamps.
+            const viewer = await page.context().newPage();
+            await viewer.goto(matchUrl);
+            await expect(viewer.getByTestId('match-hero')).toContainText(
+                'Gepauzeerd',
+            );
+            await expect(viewer.getByTestId('match-clock')).toHaveText(frozen);
+            await viewer.close();
+        });
+
+        // Two paused minutes must not count once the clock runs again.
+        await page.clock.fastForward(120_000);
+        await expect(clock).toHaveText(frozen);
+
+        const before = await seconds();
+        await page.getByRole('button', { name: 'Hervatten' }).click();
+        await expect(hero).not.toContainText('Gepauzeerd');
+        await page.clock.fastForward(60_000);
+        await expect
+            .poll(async () => (await seconds()) - before)
+            .toBeGreaterThanOrEqual(60);
+        expect((await seconds()) - before).toBeLessThan(70);
     });
 
     test('runs a match from kick-off to full time', async ({ page }) => {
@@ -267,4 +361,24 @@ test.describe('Match timer lifecycle', () => {
             await viewer.close();
         });
     });
+});
+
+test('adding a match asks for an opponent', async ({ page }) => {
+    await login(page);
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Wedstrijd toevoegen' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Wedstrijd toevoegen' });
+    await expect(dialog.getByLabel('Tegenstander')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Toevoegen' }).click();
+
+    // Not by role: an open modal marks the toast region aria-hidden. A toast
+    // briefly has a live-region copy as well, hence first().
+    await expect(
+        page
+            .getByText('Vul alle verplichte velden in')
+            .filter({ visible: true })
+            .first(),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
 });

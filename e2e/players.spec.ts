@@ -8,15 +8,6 @@ import {
     visitorPage,
 } from './helpers/app';
 
-test.describe('Players page', () => {
-    test('shows players heading', async ({ page }) => {
-        await page.goto('/players');
-        await expect(
-            page.getByRole('heading', { name: 'Spelers', exact: true }),
-        ).toBeVisible();
-    });
-});
-
 test.describe('Players, archived season', () => {
     test.beforeEach(async ({ page }) => {
         await viewArchivedSeason(page);

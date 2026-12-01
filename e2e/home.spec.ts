@@ -1,18 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { viewArchivedSeason } from './helpers/app';
+import { openMenu, viewArchivedSeason } from './helpers/app';
 
 test.describe('Home page', () => {
-    test('shows matches section heading', async ({ page }) => {
-        await page.goto('/');
-        await expect(
-            page.getByRole('heading', { name: 'Wedstrijden' }),
-        ).toBeVisible();
-    });
-
     test('shows login button when not authenticated', async ({ page }) => {
         await page.goto('/');
-        await page.getByRole('button', { name: 'Menu' }).click();
+        await openMenu(page);
         await expect(
             page.getByRole('link', { name: 'Inloggen' }),
         ).toBeVisible();

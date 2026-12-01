@@ -3,23 +3,25 @@ import dayjs from 'dayjs';
 
 import {
     acceptConfirm,
+    ACTIVE_TEAM,
     createMatch,
     deleteMatch,
     login,
+    openMenu,
     uniqueLabel,
 } from './helpers/app';
 
 const TEAM_CODE = 1;
+const TEAM_NAME = `Club ${ACTIVE_TEAM}`;
 
 /** Serves a fake Sportlink programma for the season's own team name. */
 const mockSportlink = async (
     page: Page,
-    teamName: string,
     matches: { code: number; date: dayjs.Dayjs; opponent: string }[],
 ) => {
     await page.route('https://data.sportlink.com/teams?**', (route) =>
         route.fulfill({
-            json: [{ teamcode: TEAM_CODE, teamnaam: `Club ${teamName}` }],
+            json: [{ teamcode: TEAM_CODE, teamnaam: TEAM_NAME }],
         }),
     );
     await page.route('https://data.sportlink.com/programma?**', (route) =>
@@ -27,7 +29,7 @@ const mockSportlink = async (
             json: matches.map((match) => ({
                 wedstrijdcode: match.code,
                 wedstrijddatum: match.date.format(),
-                thuisteam: `Club ${teamName}`,
+                thuisteam: TEAM_NAME,
                 thuisteamid: TEAM_CODE,
                 uitteam: match.opponent,
                 status: 'Te spelen',
@@ -39,7 +41,7 @@ const mockSportlink = async (
 /** Sets the Sportlink client_id through Instellingen, returning the old one. */
 const setClientId = async (page: Page, clientId: string) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Menu' }).click();
+    await openMenu(page);
     await page.getByRole('button', { name: 'Instellingen' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Instellingen' });
@@ -68,7 +70,7 @@ const openImport = async (page: Page) => {
 };
 
 test.describe('KNVB import', () => {
-    // Both tests rewrite the one shared client_id setting.
+    // Every test rewrites the one shared client_id setting.
     test.describe.configure({ mode: 'serial' });
 
     const matchUrls: string[] = [];
@@ -89,8 +91,6 @@ test.describe('KNVB import', () => {
     test('adds new matches once and overwrites changed ones', async ({
         page,
     }) => {
-        const teamName = await page.locator('h1 span').last().innerText();
-
         const existing = uniqueLabel('E2E bestaand');
         const conflicting = uniqueLabel('E2E knvb anders');
         const imported = uniqueLabel('E2E knvb nieuw');
@@ -108,7 +108,7 @@ test.describe('KNVB import', () => {
             }),
         );
 
-        await mockSportlink(page, teamName, [
+        await mockSportlink(page, [
             // Same day as the match just created, different opponent: the
             // sync overwrites it with the KNVB one.
             {
@@ -157,12 +157,10 @@ test.describe('KNVB import', () => {
     });
 
     test('scores an imported match on both sides', async ({ page }) => {
-        const teamName = await page.locator('h1 span').last().innerText();
-
         const opponent = uniqueLabel('E2E knvb score');
 
         previousClientId = await setClientId(page, 'e2e-client');
-        await mockSportlink(page, teamName, [
+        await mockSportlink(page, [
             {
                 code: Date.now(),
                 date: dayjs().add(180, 'day').hour(10).minute(30).second(0),
@@ -196,12 +194,10 @@ test.describe('KNVB import', () => {
     });
 
     test('ends a goalless imported match at 0-0', async ({ page }) => {
-        const teamName = await page.locator('h1 span').last().innerText();
-
         const opponent = uniqueLabel('E2E knvb nul');
 
         previousClientId = await setClientId(page, 'e2e-client');
-        await mockSportlink(page, teamName, [
+        await mockSportlink(page, [
             {
                 code: Date.now(),
                 date: dayjs().add(180, 'day').hour(10).minute(30).second(0),

@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import dayjs from 'dayjs';
 
-import { login, openMenu, visitorPage } from './helpers/app';
+import {
+    createMatch,
+    deleteMatch,
+    login,
+    openMenu,
+    uniqueLabel,
+    visitorPage,
+} from './helpers/app';
 
 const FEATURES = [
     {
@@ -39,6 +47,20 @@ const setFeature = async (page: Page, toggle: string, on: boolean) => {
     await expect(dialog).toBeHidden();
 };
 
+/** The seeded default: six players fill two cars. */
+const PLAYERS_PER_CAR = 3;
+
+const setPlayersPerCar = async (page: Page, count: number) => {
+    await page.goto('/driving');
+    await page.getByRole('button', { name: 'Meer opties' }).click();
+    await page.getByRole('menuitem', { name: 'Spelers per auto' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Spelers per auto' });
+    await dialog.getByLabel('Spelers per auto').fill(String(count));
+    await dialog.getByRole('button', { name: 'Opslaan' }).click();
+    await expect(dialog).toBeHidden();
+};
+
 const navLink = (page: Page, name: string) =>
     page.getByRole('link', { name, exact: true });
 
@@ -51,9 +73,35 @@ test.describe('Instellingen', () => {
         await login(page);
     });
 
+    let matchUrl = '';
+
     // A failed run must not leave a feature off for the retry.
     test.afterEach(async ({ page }) => {
+        if (matchUrl) await deleteMatch(page, matchUrl);
+        matchUrl = '';
         for (const { toggle } of FEATURES) await setFeature(page, toggle, true);
+        await setPlayersPerCar(page, PLAYERS_PER_CAR);
+    });
+
+    test('plans as many cars as the players per car need', async ({ page }) => {
+        // Before the match exists: its drivers are stored on first view.
+        await setPlayersPerCar(page, 2);
+
+        const opponent = uniqueLabel('E2E per auto');
+        matchUrl = await createMatch(page, opponent, {
+            away: true,
+            date: dayjs().add(3, 'day').format('YYYY-MM-DD'),
+        });
+
+        await page.goto('/driving');
+        const card = page.getByRole('article').filter({ hasText: opponent });
+        await expect(card.getByText('6 spelers')).toBeVisible();
+        await expect(card.getByText('3 auto’s')).toBeVisible();
+        await expect(card.getByRole('listitem')).toHaveText([
+            /Anna/,
+            /Bram/,
+            /Cees/,
+        ]);
     });
 
     for (const { link, path, toggle, warning } of FEATURES) {

@@ -13,6 +13,10 @@ import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 export const E2E_EMAIL = 'coach@example.test';
 export const E2E_PASSWORD = 'e2e-password';
 
+/** Seeded by global-setup.ts as the active season the write specs share. */
+export const ACTIVE_SEASON = '2026-2027';
+export const ACTIVE_TEAM = 'JO9-1';
+
 /**
  * Seeded by global-setup.ts as an inactive season with two finished matches:
  * Oude Rivaal 3-1 (home, March 2026; Anna 2, Bram 1) and Verre Rivaal 0-2
