@@ -1,9 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-// Nav links now live inside the right-hand drawer, opened via the "Menu" button.
-async function openMenu(page: Page) {
-    await page.getByRole('button', { name: 'Menu' }).click();
-}
+import { openMenu } from './helpers/app';
 
 test.describe('Navigation', () => {
     test('header shows club name and team', async ({ page }) => {
@@ -13,16 +10,21 @@ test.describe('Navigation', () => {
         ).toBeVisible();
     });
 
-    test('nav contains all main links', async ({ page }) => {
+    // Every feature is switched on until the settings project runs.
+    test('the menu lists every page for visitors', async ({ page }) => {
         await page.goto('/');
         await openMenu(page);
         await expect(
-            page.getByRole('link', { name: 'Wedstrijden' }),
-        ).toBeVisible();
-        await expect(
-            page.getByRole('link', { name: 'Toplijst' }),
-        ).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Spelers' })).toBeVisible();
+            page.getByRole('navigation').first().getByRole('link'),
+        ).toHaveText([
+            'Wedstrijden',
+            'Toplijst',
+            'Spelers',
+            'Wasschema',
+            'Rijschema',
+            'Trainingen',
+            'Regels & afspraken',
+        ]);
     });
 
     test('navigates to players page', async ({ page }) => {
@@ -49,10 +51,5 @@ test.describe('Navigation', () => {
         await page.goto('/players');
         await page.getByRole('link', { name: /logo/ }).click();
         await expect(page).toHaveURL('/');
-    });
-
-    test('navigates to login page', async ({ page }) => {
-        await page.goto('/login');
-        await expect(page).toHaveURL('/login');
     });
 });

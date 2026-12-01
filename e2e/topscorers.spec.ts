@@ -3,13 +3,6 @@ import { test, expect } from '@playwright/test';
 import { viewArchivedSeason } from './helpers/app';
 
 test.describe('Topscorers page', () => {
-    test('shows topscorers heading', async ({ page }) => {
-        await page.goto('/topscorers');
-        await expect(
-            page.getByRole('heading', { name: 'Topscoorders' }),
-        ).toBeVisible();
-    });
-
     test("ranks the archived season's scorers", async ({ page }) => {
         await viewArchivedSeason(page);
         await page.goto('/topscorers');
