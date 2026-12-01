@@ -46,14 +46,14 @@
         "npm-run-all2": "^9.1.0",
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.3",
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
         "vite-plugin-vue-devtools": "^8.2.1",
         "vite-plus": "1.7.0",
         "vue-router": "^5.5.1",
         "vue-tsc": "^3.3.14"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
         "@grpc/grpc-js": "^1.14.0",
         "superstatic": "^11.1.0"
     },
