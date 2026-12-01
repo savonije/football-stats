@@ -5,6 +5,7 @@ import {
     createMatch,
     deleteMatch,
     login,
+    openMenu,
     uniqueLabel,
 } from './helpers/app';
 
@@ -316,4 +317,22 @@ test.describe('Match timer lifecycle', () => {
             await viewer.close();
         });
     });
+});
+
+test('adding a match asks for an opponent', async ({ page }) => {
+    await login(page);
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Wedstrijd toevoegen' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Wedstrijd toevoegen' });
+    await expect(dialog.getByLabel('Tegenstander')).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Toevoegen' }).click();
+
+    // Not by role: an open modal marks the toast region aria-hidden.
+    await expect(
+        page
+            .getByText('Vul alle verplichte velden in')
+            .filter({ visible: true }),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
 });
