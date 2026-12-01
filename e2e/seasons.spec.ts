@@ -60,3 +60,39 @@ test('splits a season into periods that filter the stats', async ({ page }) => {
     await expect(anna).toHaveText(/Anna\s*2\s*0\s*1/);
     await archive.close();
 });
+
+test('refuses a malformed or existing season', async ({ page }) => {
+    await login(page);
+    await openMenu(page);
+    await page.getByRole('button', { name: 'Seizoenen beheren' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Seizoenen beheren' });
+    const input = dialog.getByLabel('Nieuw seizoen toevoegen');
+    const formatError =
+        'Gebruik het formaat JJJJ-JJJJ met twee opeenvolgende jaren';
+
+    for (const [season, warning] of [
+        ['2026', formatError],
+        ['2026-2028', formatError],
+        [ARCHIVED_SEASON, 'Dit seizoen bestaat al'],
+    ] as const) {
+        await input.fill(season);
+        await dialog
+            .getByRole('button', { name: 'Toevoegen', exact: true })
+            .click();
+
+        // Not by role: an open modal marks the toast region aria-hidden. A
+        // toast briefly has a live-region copy as well, hence first().
+        const toast = page.getByText(warning).filter({ visible: true });
+        await expect(toast.first()).toBeVisible();
+        // Gone before the next attempt, so it cannot vouch for that one.
+        await expect(toast).toHaveCount(0);
+    }
+
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('combobox').first().click();
+    await expect(page.getByRole('option')).toHaveText([
+        /2026-2027/,
+        /2025-2026/,
+    ]);
+});
