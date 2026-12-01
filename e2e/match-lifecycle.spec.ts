@@ -328,11 +328,13 @@ test('adding a match asks for an opponent', async ({ page }) => {
     await expect(dialog.getByLabel('Tegenstander')).toHaveValue('');
     await dialog.getByRole('button', { name: 'Toevoegen' }).click();
 
-    // Not by role: an open modal marks the toast region aria-hidden.
+    // Not by role: an open modal marks the toast region aria-hidden. A toast
+    // briefly has a live-region copy as well, hence first().
     await expect(
         page
             .getByText('Vul alle verplichte velden in')
-            .filter({ visible: true }),
+            .filter({ visible: true })
+            .first(),
     ).toBeVisible();
     await expect(dialog).toBeVisible();
 });
