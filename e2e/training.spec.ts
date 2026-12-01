@@ -1,70 +1,61 @@
 import { expect, test, type Page } from '@playwright/test';
+import dayjs, { type Dayjs } from 'dayjs';
+import { deleteApp } from 'firebase/app';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import {
+    collection,
+    deleteDoc,
+    getDocs,
+    query,
+    where,
+} from 'firebase/firestore';
 
-import { deleteTraining, login, unlockTraining } from './helpers/app';
-
-const pad = (value: number) => value.toString().padStart(2, '0');
+import {
+    ACTIVE_SEASON,
+    deleteTraining,
+    E2E_EMAIL,
+    E2E_PASSWORD,
+    emulatorClient,
+    login,
+    pickDate,
+    unlockTraining,
+} from './helpers/app';
 
 /** The add/generate/settings actions live behind the overflow menu. */
 const openTrainingActions = (page: Page) =>
     page.getByRole('button', { name: 'Meer opties' }).click();
 
-/** A day with no training yet: those cells are the disabled ones. */
-const firstFreeDay = async (page: Page, days: number[]) => {
-    const today = new Date();
+/** Makes /training open its calendar on `month`, as a stored choice would. */
+const viewTrainingMonth = (page: Page, month: Dayjs) =>
+    page.addInitScript(
+        (value) => localStorage.setItem('trainingViewMonth', value),
+        month.format('YYYY-MM'),
+    );
 
-    for (const day of days) {
-        const key = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(day)}`;
+const daysOf = (month: Dayjs) =>
+    Array.from({ length: month.daysInMonth() }, (_, i) =>
+        month.date(i + 1).format('YYYY-MM-DD'),
+    );
 
-        if (await page.locator(`[data-date="${key}"]`).isDisabled()) {
-            return { key, day };
+/** The first of `dates` with no training yet: those cells are disabled. */
+const firstFreeDate = async (page: Page, dates: string[]) => {
+    for (const date of dates) {
+        if (await page.locator(`[data-date="${date}"]`).isDisabled()) {
+            return date;
         }
     }
 
     return null;
 };
 
-const daysInThisMonth = () => {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-};
-
-/** Searching from the end of the month, where the date itself doesn't matter. */
-const findFreeDay = (page: Page) =>
-    firstFreeDay(
-        page,
-        Array.from(
-            { length: daysInThisMonth() },
-            (_, i) => daysInThisMonth() - i,
-        ),
-    );
-
-/**
- * Searching from the start of the month, for a day that has already passed:
- * only trainings that were actually held count towards attendance. Starting at
- * the other end keeps this off the day findFreeDay() hands the sibling test,
- * which may run in parallel.
- */
-const findPastFreeDay = (page: Page) =>
-    firstFreeDay(
-        page,
-        Array.from({ length: new Date().getDate() - 1 }, (_, i) => i + 1),
-    );
-
-const addTrainingForDay = async (page: Page, day: number) => {
+const addTraining = async (page: Page, date: string) => {
     await openTrainingActions(page);
     await page.getByRole('menuitem', { name: 'Training toevoegen' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Training toevoegen' });
-
-    await dialog.locator('[data-testid="date-input"]').click();
-
-    const now = new Date();
-    const value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-
-    await page.locator(`[data-value="${value}"]`).click();
-    await expect(dialog.locator('[data-testid="date-input"]')).toContainText(
-        String(day).padStart(2, '0'),
-    );
+    const picker = dialog.getByTestId('date-input');
+    await pickDate(page, picker, date);
+    await expect(picker).toContainText(dayjs(date).format('DD-MM-YYYY'));
 
     await dialog.getByRole('button', { name: 'Training toevoegen' }).click();
     await expect(dialog).toBeHidden();
@@ -94,13 +85,15 @@ test.describe('Trainings', () => {
             timeout: 15_000,
         });
 
-        const free = await findFreeDay(page);
-        test.skip(!free, 'Every day of this month already has a training.');
+        // From the end of this month, clear of the previous month the
+        // attendance test below works in.
+        const free = await firstFreeDate(page, daysOf(dayjs()).reverse());
+        expect(free, 'a day without a training this month').not.toBeNull();
 
-        const dayCell = page.locator(`[data-date="${free!.key}"]`);
+        const dayCell = page.locator(`[data-date="${free}"]`);
 
         await test.step('add a training for a free date', async () => {
-            await addTrainingForDay(page, free!.day);
+            await addTraining(page, free!);
             await expect(dayCell).toBeEnabled();
         });
 
@@ -155,19 +148,20 @@ test.describe('Trainings', () => {
     test('counts a player marked present in the attendance table', async ({
         page,
     }) => {
+        // Last month has only days that have passed, and only trainings that
+        // were actually held count towards attendance.
+        const lastMonth = dayjs().subtract(1, 'month');
+        await viewTrainingMonth(page, lastMonth);
         await page.goto('/training');
         await expect(page.locator('[data-date]').first()).toBeVisible({
             timeout: 15_000,
         });
 
-        const free = await findPastFreeDay(page);
-        test.skip(
-            !free,
-            'Every day of this month before today already has a training.',
-        );
+        const free = await firstFreeDate(page, daysOf(lastMonth));
+        expect(free, 'a day without a training last month').not.toBeNull();
 
-        const dayCell = page.locator(`[data-date="${free!.key}"]`);
-        await addTrainingForDay(page, free!.day);
+        const dayCell = page.locator(`[data-date="${free}"]`);
+        await addTraining(page, free!);
         await expect(dayCell).toBeEnabled();
 
         await dayCell.click();
@@ -189,6 +183,7 @@ test.describe('Trainings', () => {
         const region = attendanceRegion(viewer);
         await expect(region).toBeVisible({ timeout: 15_000 });
         await region.getByRole('tab', { name: 'Maand', exact: true }).click();
+        await region.getByRole('button', { name: 'Vorige maand' }).click();
 
         const playerRow = region
             .locator('tbody tr')
@@ -197,8 +192,8 @@ test.describe('Trainings', () => {
 
         // The training just created is in the past, so it already counts
         // towards the month's total: only the player's own tally may move.
-        await expect(attended).toBeVisible();
-        const [before, held] = (await attended.textContent())!
+        await expect(attended).toHaveText(/^\d+ \/ [1-9]\d*$/);
+        const [before = 0, held = 0] = (await attended.textContent())!
             .split('/')
             .map((part) => Number(part.trim()));
 
@@ -211,24 +206,70 @@ test.describe('Trainings', () => {
 
         await viewer.close();
     });
+});
 
-    test('reports what the bulk generator would create', async ({ page }) => {
-        await page.goto('/training');
-        await openTrainingActions(page);
-        await page.getByRole('menuitem', { name: 'Bulk genereren' }).click();
+test.describe('Training generator', () => {
+    // A year ahead: no other spec has trainings there.
+    const month = dayjs().add(1, 'year').startOf('month');
+    const days = daysOf(month).filter((date) =>
+        // The seeded trainingDays: Tuesday and Thursday.
+        [2, 4].includes(dayjs(date).day()),
+    );
 
-        const dialog = page.getByRole('dialog', {
-            name: 'Trainingen voor een maand genereren',
-        });
+    test.beforeEach(async ({ page }) => {
+        await login(page);
+    });
 
-        await expect(
-            dialog.getByText(
-                /nieuwe training|bestaan al|nog geen trainingsdagen/i,
+    // Through the SDK: deleting a whole month in the UI takes a visit each.
+    test.afterEach(async () => {
+        const { app, auth, db } = emulatorClient(`generator-${Date.now()}`);
+        await signInWithEmailAndPassword(auth, E2E_EMAIL, E2E_PASSWORD);
+        const generated = await getDocs(
+            query(
+                collection(db, 'seasons', ACTIVE_SEASON, 'trainings'),
+                where('date', '>=', month.toDate()),
+                where('date', '<', month.add(1, 'month').toDate()),
             ),
-        ).toBeVisible();
+        );
+        await Promise.all(generated.docs.map((d) => deleteDoc(d.ref)));
+        await deleteApp(app);
+    });
 
-        await dialog.getByRole('button', { name: 'Annuleren' }).click();
+    test("creates the month's training days once", async ({ page }) => {
+        await viewTrainingMonth(page, month);
+        await page.goto('/training');
+
+        const open = async () => {
+            await openTrainingActions(page);
+            await page
+                .getByRole('menuitem', { name: 'Bulk genereren' })
+                .click();
+            return page.getByRole('dialog', {
+                name: 'Trainingen voor een maand genereren',
+            });
+        };
+
+        const dialog = await open();
+        await expect(dialog).toContainText(`${days.length} nieuwe trainingen`);
+        await dialog.getByRole('button', { name: 'Bulk genereren' }).click();
         await expect(dialog).toBeHidden();
+
+        // A second tab renders what came back from the server.
+        const other = await page.context().newPage();
+        await other.goto('/training');
+        for (const date of daysOf(month)) {
+            const cell = other.locator(`[data-date="${date}"]`);
+            if (days.includes(date)) await expect(cell).toBeEnabled();
+            else await expect(cell).toBeDisabled();
+        }
+        await other.close();
+
+        const again = await open();
+        await expect(again).toContainText(
+            'Alle trainingsdagen voor deze maand bestaan al.',
+        );
+        await again.getByRole('button', { name: 'Annuleren' }).click();
+        await expect(again).toBeHidden();
     });
 });
 
