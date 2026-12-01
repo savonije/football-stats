@@ -206,6 +206,91 @@ test.describe('Trainings', () => {
 
         await viewer.close();
     });
+
+    test('opens an old training read-only, cancels it and takes that back', async ({
+        page,
+    }) => {
+        // Two months back: older than a week, and a month of its own.
+        const month = dayjs().subtract(2, 'month');
+        await viewTrainingMonth(page, month);
+        await page.goto('/training');
+
+        const free = await firstFreeDate(page, daysOf(month));
+        expect(free, 'a day without a training then').not.toBeNull();
+        await addTraining(page, free!);
+
+        await page.locator(`[data-date="${free}"]`).click();
+        await expect(page).toHaveURL(/\/training\/.+/);
+        trainingUrl = page.url();
+
+        const toggle = page.getByTestId('read-only-toggle');
+        const switches = page.getByRole('switch');
+        const menu = page.getByRole('button', { name: 'Meer opties' });
+        const cancelled = page.getByText('Afgelast', { exact: true });
+
+        await test.step('read-only until unlocked', async () => {
+            await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+            await expect(switches).toHaveCount(0);
+            await expect(menu).toHaveCount(0);
+
+            await toggle.click();
+            await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+            await expect(switches).toHaveCount(6);
+        });
+
+        // A second tab renders what came back from the server.
+        const calendarDay = async () => {
+            const other = await page.context().newPage();
+            await other.goto('/training');
+            return { other, day: other.locator(`[data-date="${free}"]`) };
+        };
+
+        await test.step('cancel the training', async () => {
+            await menu.click();
+            await page
+                .getByRole('menuitem', { name: 'Training afgelasten' })
+                .click();
+            await expect(cancelled).toBeVisible();
+            await expect(switches).toHaveCount(0);
+
+            const { other, day } = await calendarDay();
+            await expect(day).toContainText('Afgelast');
+            await other.close();
+        });
+
+        await test.step('take the cancellation back', async () => {
+            await menu.click();
+            await page
+                .getByRole('menuitem', { name: 'Afgelasting ongedaan maken' })
+                .click();
+            await expect(cancelled).toBeHidden();
+            await expect(switches).toHaveCount(6);
+
+            const { other, day } = await calendarDay();
+            await expect(day).toBeEnabled();
+            await expect(day).not.toContainText('Afgelast');
+            await other.close();
+        });
+
+        await test.step('a second training on that day is refused', async () => {
+            await page.goto('/training');
+            await openTrainingActions(page);
+            await page
+                .getByRole('menuitem', { name: 'Training toevoegen' })
+                .click();
+
+            const dialog = page.getByRole('dialog', {
+                name: 'Training toevoegen',
+            });
+            await pickDate(page, dialog.getByTestId('date-input'), free!);
+            await expect(dialog).toContainText(
+                'Op deze datum bestaat al een training.',
+            );
+            await expect(
+                dialog.getByRole('button', { name: 'Training toevoegen' }),
+            ).toBeDisabled();
+        });
+    });
 });
 
 test.describe('Training generator', () => {
