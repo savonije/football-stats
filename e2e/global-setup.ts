@@ -2,13 +2,14 @@ import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, terminate, writeBatch } from 'firebase/firestore';
 
 import {
+    ACTIVE_SEASON,
+    ACTIVE_TEAM,
     ARCHIVED_SEASON,
     E2E_EMAIL,
     E2E_PASSWORD,
     emulatorClient,
 } from './helpers/app';
 
-const SEASON = '2026-2027';
 const PLAYERS = ['Anna', 'Bram', 'Cees', 'Daan', 'Eva', 'Fenna'];
 
 // Nothing can edit an inactive season, so this is fixed for the whole run.
@@ -60,9 +61,9 @@ export default async () => {
         drivingEnabled: true,
         regulationsEnabled: true,
     });
-    batch.set(doc(db, 'seasons', SEASON), {
+    batch.set(doc(db, 'seasons', ACTIVE_SEASON), {
         active: true,
-        teamname: 'JO9-1',
+        teamname: ACTIVE_TEAM,
         trainingDays: [2, 4],
         halfDurationMinutes: 20,
     });
@@ -78,7 +79,7 @@ export default async () => {
             id,
             name,
             seasons: {
-                [SEASON]: member,
+                [ACTIVE_SEASON]: member,
                 ...(ARCHIVE_SQUAD.includes(id) && {
                     [ARCHIVED_SEASON]: member,
                 }),

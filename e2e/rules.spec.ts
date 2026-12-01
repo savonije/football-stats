@@ -3,7 +3,12 @@ import { deleteApp } from 'firebase/app';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 
-import { E2E_EMAIL, E2E_PASSWORD, emulatorClient } from './helpers/app';
+import {
+    ACTIVE_SEASON,
+    E2E_EMAIL,
+    E2E_PASSWORD,
+    emulatorClient,
+} from './helpers/app';
 
 // Straight against the emulator, which enforces firestore.rules: the UI hides
 // edit controls when signed out, so it can never show a write being refused.
@@ -15,7 +20,7 @@ test('firestore.rules: anyone reads, only signed-in users write', async () => {
     const path = ['rules-check', `${Date.now()}`] as const;
 
     try {
-        const season = await getDoc(doc(guest.db, 'seasons', '2026-2027'));
+        const season = await getDoc(doc(guest.db, 'seasons', ACTIVE_SEASON));
         expect(season.exists()).toBe(true);
 
         await expect(
