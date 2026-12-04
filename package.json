@@ -24,7 +24,7 @@
         "prepare": "vp config"
     },
     "dependencies": {
-        "@iconify-json/lucide": "^1.2.158",
+        "@iconify-json/lucide": "^1.2.162",
         "@internationalized/date": "^3.12.4",
         "@nuxt/ui": "^4.13.0",
         "@tanstack/vue-table": "^8.21.3",
@@ -49,7 +49,7 @@
         "typescript": "^6.0.3",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
         "vite-plugin-vue-devtools": "^8.2.1",
-        "vite-plus": "1.7.0",
+        "vite-plus": "1.8.0",
         "vue-router": "^5.5.1",
         "vue-tsc": "^3.3.14"
     },
