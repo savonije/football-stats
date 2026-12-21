@@ -19,7 +19,8 @@ on top of a failed step.
 - Version is tracked in `package.json` (`version` field). Tags follow the `vX.Y.Z`
   convention (e.g. `v3.2.0`) — `pnpm version` produces exactly this.
 - Production is **Firebase Hosting**, serving the `dist/` folder (see `firebase.json`).
-  `firebase` CLI is installed at `/usr/local/bin/firebase`.
+  The CLI is the `firebase-tools`
+  devDependency, so always run it as `pnpm exec firebase` (there is no global install).
 - The repo builds with `pnpm run build` (runs `type-check` + `vp build` into `dist/`).
 - Remote is `origin` → `github.com/savonije/football-stats`.
 - Production releases go out from the **`main`** branch.
@@ -34,8 +35,8 @@ Run these and confirm each before proceeding:
    `git fetch && git status` should show up to date with `origin/main`. If the user is on
    a feature branch (e.g. mid-refactor), confirm with them whether to merge to `main`
    first or deploy from the current branch. Don't assume.
-3. **Firebase auth** — `firebase projects:list` should succeed (i.e. logged in). If not,
-   tell the user to run `! firebase login` in the prompt.
+3. **Firebase auth** — `pnpm exec firebase projects:list` should succeed (i.e. logged in). If not,
+   tell the user to run `! pnpm exec firebase login` in the prompt.
 4. **GitHub auth** — `gh auth status` should succeed. If not, tell the user to run
    `! gh auth login` in the prompt (interactive; can't be done for them).
 5. **Show what's shipping** — and capture the current tag as the release-notes baseline:
@@ -175,8 +176,8 @@ So before amending, append the link to the notes file yourself, or you'll silent
 ## Phase 4 — Build and deploy
 
 ```bash
-pnpm run build     # type-check + vp build → dist/. If this fails, STOP.
-firebase deploy    # deploys dist/ to Firebase Hosting and firestore.rules
+pnpm run build               # type-check + vp build → dist/. If this fails, STOP.
+pnpm exec firebase deploy    # deploys dist/ to Firebase Hosting and firestore.rules
 ```
 
 If `pnpm run build` fails **after** the tag/release were already created, don't leave prod
