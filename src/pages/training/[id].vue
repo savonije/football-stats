@@ -89,17 +89,23 @@
         unmarked: 'text-gray-500',
     };
 
-    const setStatus = (playerId: string, status: AttendanceStatus) => {
-        trainingStore.setPlayerAttendance(
+    const setStatus = (playerIds: string[], status: AttendanceStatus) => {
+        trainingStore.setAttendance(
             seasonStore.currentSeason,
             trainingId.value,
-            playerId,
+            playerIds,
             status,
         );
     };
 
     const togglePresent = (playerId: string, present: boolean) =>
-        setStatus(playerId, present ? 'present' : 'absent');
+        setStatus([playerId], present ? 'present' : 'absent');
+
+    const markAllPresent = () =>
+        setStatus(
+            attendees.value.map((a) => a.id),
+            'present',
+        );
 
     const cancelTraining = async () => {
         await trainingStore.setTrainingCancelled(
@@ -203,6 +209,17 @@
                 >
                     {{ t('training.cancelled') }}
                 </UBadge>
+
+                <UButton
+                    v-if="canEdit && !isCancelled && !readOnly"
+                    :disabled="presentCount === attendees.length"
+                    icon="i-lucide-check-check"
+                    variant="subtle"
+                    data-testid="mark-all-present"
+                    @click="markAllPresent"
+                >
+                    {{ t('training.markAllPresent') }}
+                </UButton>
 
                 <UButton
                     v-if="canEdit"

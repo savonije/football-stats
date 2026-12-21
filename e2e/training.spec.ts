@@ -144,6 +144,16 @@ test.describe('Trainings', () => {
             ).not.toBeChecked();
         });
 
+        await test.step('mark everyone present, the absent player included', async () => {
+            const markAll = page.getByTestId('mark-all-present');
+            await markAll.click();
+
+            await expect(
+                viewer.getByText(`${total} / ${total} aanwezig`),
+            ).toBeVisible();
+            await expect(markAll).toBeDisabled();
+        });
+
         await viewer.close();
     });
 

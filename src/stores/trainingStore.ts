@@ -91,10 +91,10 @@ export const useTrainingStore = defineStore('trainingStore', {
             );
         },
 
-        setPlayerAttendance(
+        setAttendance(
             seasonId: string,
             trainingId: string,
-            playerId: string,
+            playerIds: string[],
             status: AttendanceStatus,
         ) {
             const trainingRef = doc(
@@ -104,12 +104,12 @@ export const useTrainingStore = defineStore('trainingStore', {
             return updateDoc(trainingRef, {
                 presentPlayerIds:
                     status === 'present'
-                        ? arrayUnion(playerId)
-                        : arrayRemove(playerId),
+                        ? arrayUnion(...playerIds)
+                        : arrayRemove(...playerIds),
                 absentPlayerIds:
                     status === 'absent'
-                        ? arrayUnion(playerId)
-                        : arrayRemove(playerId),
+                        ? arrayUnion(...playerIds)
+                        : arrayRemove(...playerIds),
             });
         },
     },
