@@ -239,6 +239,33 @@ export const useMatchStore = defineStore('matchStore', {
             });
         },
 
+        /**
+         * Undo a match started by mistake: back to not started, no score, and
+         * the goals come off the scorers' tallies too.
+         */
+        resetMatch(seasonId: string, matchId: string) {
+            return Promise.all([
+                updateDoc(doc(db, `seasons/${seasonId}/matches/${matchId}`), {
+                    ended: false,
+                    paused: false,
+                    startTime: null,
+                    pausedAt: null,
+                    pausedDuration: 0,
+                    half: null,
+                    halfTime: false,
+                    result: null,
+                    goals: [],
+                }),
+                ...this.appearances
+                    .filter((a) => a.goals > 0)
+                    .map((a) =>
+                        this.updateAppearance(seasonId, matchId, a.id, {
+                            goals: 0,
+                        }),
+                    ),
+            ]);
+        },
+
         /** -----------------------------
          *  APPEARANCES
          * ----------------------------- */

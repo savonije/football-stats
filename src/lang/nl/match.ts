@@ -84,6 +84,10 @@ export default {
     removeGoalFor: 'Doelpunt voor verwijderen',
     removeGoalForConfirm:
         'Het laatste doelpunt van {team} wordt verwijderd, inclusief de minuut waarin het viel. Dit kan niet ongedaan worden gemaakt.',
+    resetMatch: 'Wedstrijd resetten',
+    resetMatchConfirm:
+        'De klok en de score gaan terug naar het begin, en de doelpunten verdwijnen van de tijdlijn en bij de spelers. Dit kan niet ongedaan worden gemaakt.',
+    resetMatchSuccess: 'Wedstrijd gereset',
     secondHalf: '2e helft',
     startSecondHalf: 'Tweede helft starten',
     topscorersIntro:

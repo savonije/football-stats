@@ -2,8 +2,8 @@ import type { Match } from '@/types';
 
 /**
  * A match has been started once its timer has run at least once.
- * `startTime` is set by `startMatch` and never cleared, so it stays
- * truthy while the match is running, paused, or ended.
+ * `startTime` is set by `startMatch` and only cleared by `resetMatch`, so it
+ * stays truthy while the match is running, paused, or ended.
  */
 export const hasStarted = (
     match: Pick<Match, 'startTime'> | null | undefined,

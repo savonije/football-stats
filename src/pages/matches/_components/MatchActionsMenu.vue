@@ -13,6 +13,7 @@
     import { useMatchStore } from '@/stores/matchStore';
     import { useSeasonStore } from '@/stores/seasonStore';
     import type { Match } from '@/types';
+    import { hasStarted } from '@/utils/match';
 
     const { match } = defineProps<{ match: Match }>();
     const emit = defineEmits<{ addPlayers: [] }>();
@@ -47,6 +48,20 @@
         router.push({ name: 'home' });
     };
 
+    const confirmResetMatch = async () => {
+        const confirmed = await confirm({
+            title: t('match.resetMatch'),
+            message: t('match.resetMatchConfirm'),
+            confirmLabel: t('match.resetMatch'),
+            confirmColor: 'error',
+        });
+
+        if (!confirmed) return;
+
+        await matchStore.resetMatch(seasonStore.currentSeason, match.id);
+        toast.success(t('match.resetMatchSuccess'));
+    };
+
     const matchMenuItems = computed<DropdownMenuItem[][]>(() => [
         [
             ...(match.ended
@@ -65,6 +80,16 @@
             },
         ],
         [
+            ...(hasStarted(match)
+                ? [
+                      {
+                          label: t('match.resetMatch'),
+                          icon: 'i-lucide-rotate-ccw',
+                          color: 'error' as const,
+                          onSelect: confirmResetMatch,
+                      },
+                  ]
+                : []),
             {
                 label: t('match.deleteMatch'),
                 icon: 'i-lucide-trash',

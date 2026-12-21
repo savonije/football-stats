@@ -153,6 +153,46 @@ test.describe('Match timer lifecycle', () => {
         expect((await seconds()) - before).toBeLessThan(70);
     });
 
+    test('resets a match started by mistake', async ({ page }) => {
+        matchUrl = await createMatch(page, uniqueLabel('E2E reset'));
+
+        await page.getByRole('button', { name: 'Start wedstrijd' }).click();
+        await expect(page.getByTestId('match-status')).toHaveText('1e helft');
+
+        await page
+            .getByRole('button', { name: 'Doelpunt voor toevoegen' })
+            .click();
+        const dialog = page.getByRole('dialog', { name: 'Doelpuntenmaker' });
+        await dialog.getByTestId('goal-scorer').click();
+        await page.getByRole('option').first().click();
+        await dialog.getByRole('button', { name: 'Opslaan' }).click();
+        await expect(page.getByTestId('appearance-goals')).toHaveText('1');
+
+        await page.getByRole('button', { name: 'Meer opties' }).click();
+        await page
+            .getByRole('menuitem', { name: 'Wedstrijd resetten' })
+            .click();
+        await acceptConfirm(page, 'Wedstrijd resetten');
+
+        // A second tab renders what came back from the server.
+        const viewer = await page.context().newPage();
+        await viewer.goto(matchUrl);
+        await expect(
+            viewer.getByRole('button', { name: 'Start wedstrijd' }),
+        ).toBeVisible();
+        await expect(viewer.getByTestId('match-clock')).toHaveText('0:00');
+        await expect(viewer.getByTestId('goal-timeline-item')).toHaveCount(0);
+        await expect(viewer.getByTestId('appearance').first()).toBeVisible();
+        await expect(viewer.getByTestId('appearance-goals')).toHaveCount(0);
+        await viewer.close();
+
+        // Before kick-off the board reads 0 whatever is stored, so only a
+        // restart shows the old score is really gone.
+        await page.getByRole('button', { name: 'Start wedstrijd' }).click();
+        await expect(page.getByTestId('match-status')).toHaveText('1e helft');
+        await expect(page.getByTestId('score-for')).toHaveText('0');
+    });
+
     test('runs a match from kick-off to full time', async ({ page }) => {
         matchUrl = await createMatch(page, uniqueLabel('E2E timer'));
 
