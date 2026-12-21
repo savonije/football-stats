@@ -30,5 +30,8 @@ export default {
         nextParent: 'ouder van {name}',
         nobody: 'niemand beschikbaar',
         pickPlaceholder: 'Kies een ouder',
+        replaceTitle: 'Auto toevoegen',
+        auto: 'Automatisch kiezen',
+        manual: 'Handmatig kiezen',
     },
 };

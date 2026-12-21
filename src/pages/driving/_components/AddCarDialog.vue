@@ -12,7 +12,10 @@
     import { isNeverDriverInSeason } from '@/utils/playerSeason';
 
     const open = defineModel<boolean>('open');
-    const { plan } = defineProps<{ plan: DrivingPlan }>();
+    const { plan, replacing } = defineProps<{
+        plan: DrivingPlan;
+        replacing?: { index: number; playerId: string };
+    }>();
 
     const matchStore = useMatchStore();
     const playerStore = usePlayerStore();
@@ -20,15 +23,23 @@
     const toast = useAppToast();
     const { t } = useI18n();
 
+    const mode = ref<'auto' | 'manual'>('auto');
     const pick = ref<string | null>(null);
     const loading = ref(false);
 
-    const nextName = computed(() => {
-        const next = plan.next && playerStore.getPlayerById(plan.next);
-        return next
-            ? t('driving.addExtraCar.nextParent', { name: next.name })
-            : t('driving.addExtraCar.nobody');
-    });
+    const modeOptions = computed(() => [
+        { label: t('driving.addExtraCar.auto'), value: 'auto' },
+        { label: t('driving.addExtraCar.manual'), value: 'manual' },
+    ]);
+
+    const nameOf = (playerId: string) =>
+        playerStore.getPlayerById(playerId)?.name ?? '?';
+
+    const nextName = computed(() =>
+        plan.next
+            ? t('driving.addExtraCar.nextParent', { name: nameOf(plan.next) })
+            : t('driving.addExtraCar.nobody'),
+    );
 
     const parentOptions = computed(() => {
         const driving = new Set(plan.drivers);
@@ -45,21 +56,34 @@
             }));
     });
 
+    const canSave = computed(() =>
+        mode.value === 'manual' ? !!pick.value : !!plan.next || !!replacing,
+    );
+
+    // Replacing with nobody left still marks the parent as unable to drive
+    // and leaves the place empty.
     const save = async () => {
-        const playerId = pick.value ?? plan.next;
-        if (!playerId) return;
+        const playerId = mode.value === 'manual' ? pick.value : plan.next;
+
+        const excluded = (plan.match.driving?.excluded ?? []).filter(
+            (id) => id !== playerId,
+        );
 
         loading.value = true;
         try {
             await matchStore.updateMatchDriving(
                 seasonStore.currentSeason,
                 plan.match.id,
-                {
-                    drivers: [...plan.drivers, playerId],
-                    excluded: (plan.match.driving?.excluded ?? []).filter(
-                        (id) => id !== playerId,
-                    ),
-                },
+                replacing
+                    ? {
+                          drivers: plan.drivers
+                              .map((id, i) =>
+                                  i === replacing.index ? playerId : id,
+                              )
+                              .filter((id) => id !== null),
+                          excluded: [...excluded, replacing.playerId],
+                      }
+                    : { drivers: [...plan.drivers, playerId!], excluded },
             );
             toast.success(t('common.changesSaved'));
             open.value = false;
@@ -72,25 +96,46 @@
 <template>
     <UModal
         v-model:open="open"
-        :description="plan.match.opponent"
-        :title="t('driving.addExtraCar.title')"
+        :description="
+            replacing
+                ? t('driving.cannotDriveLabel', {
+                      name: nameOf(replacing.playerId),
+                  })
+                : plan.match.opponent
+        "
+        :title="
+            replacing
+                ? t('driving.addExtraCar.replaceTitle')
+                : t('driving.addExtraCar.title')
+        "
         :ui="{ content: 'w-md' }"
     >
         <template #body>
+            <UTabs
+                v-model="mode"
+                class="mb-3"
+                :content="false"
+                :items="modeOptions"
+                size="sm"
+                :ui="{ list: 'w-full', trigger: 'flex-1' }"
+                variant="pill"
+                data-testid="car-mode"
+            />
+
             <USelectMenu
+                v-if="mode === 'manual'"
                 v-model="pick"
                 class="w-full"
-                :aria-label="t('driving.addExtraCar.title')"
-                clear
+                :aria-label="t('driving.addExtraCar.pickPlaceholder')"
                 :items="parentOptions"
                 :placeholder="t('driving.addExtraCar.pickPlaceholder')"
                 size="lg"
                 value-key="value"
+                data-testid="car-parent"
             />
 
             <UAlert
-                v-if="!pick"
-                class="mt-3"
+                v-else
                 color="info"
                 :description="
                     t('driving.addExtraCar.autoHelp', { name: nextName })
@@ -104,7 +149,7 @@
             <DialogFooter
                 :confirm-label="t('common.add')"
                 confirm-icon="i-lucide-plus"
-                :disabled="!pick && !plan.next"
+                :disabled="!canSave"
                 :loading="loading"
                 @cancel="open = false"
                 @confirm="save"

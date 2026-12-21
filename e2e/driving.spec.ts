@@ -74,10 +74,38 @@ test.describe('Driving schedule', () => {
         await expect(card.getByText('2 auto’s')).toBeVisible();
         await expect(cars).toHaveText([/Anna.*Ingepland/, /Bram/]);
 
+        // Automatisch: the next parent in the rota takes over.
         await card
             .getByRole('button', { name: 'Ouder van Anna kan niet rijden' })
             .click();
+        const dialog = page.getByRole('dialog', { name: 'Auto toevoegen' });
+        await expect(dialog).toContainText(
+            'Automatische suggestie: ouder van Cees',
+        );
+        await dialog
+            .getByRole('button', { name: 'Toevoegen', exact: true })
+            .click();
+        await expect(dialog).toBeHidden();
         await expect(cars).toHaveText([/Cees/, /Bram/]);
+
+        // Handmatig: any parent can take the car instead.
+        await card
+            .getByRole('button', { name: 'Ouder van Bram kan niet rijden' })
+            .click();
+        await dialog
+            .getByTestId('car-mode')
+            .getByRole('tab')
+            .filter({ hasText: 'Handmatig kiezen' })
+            .click();
+        await dialog.getByTestId('car-parent').click();
+        await page
+            .getByRole('option', { name: 'Ouder van Fenna', exact: true })
+            .click();
+        await dialog
+            .getByRole('button', { name: 'Toevoegen', exact: true })
+            .click();
+        await expect(dialog).toBeHidden();
+        await expect(cars).toHaveText([/Cees/, /Fenna/]);
         await expect(
             card.getByRole('button', {
                 name: 'Ouder van Anna kan toch weer rijden',
@@ -91,7 +119,7 @@ test.describe('Driving schedule', () => {
                 .getByRole('article')
                 .filter({ hasText: opponent })
                 .getByRole('listitem'),
-        ).toHaveText([/Cees/, /Bram/]);
+        ).toHaveText([/Cees/, /Fenna/]);
         await visitor.context().close();
     });
 

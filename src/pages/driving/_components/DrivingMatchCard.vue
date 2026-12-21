@@ -2,7 +2,7 @@
     import { computed, ref } from 'vue';
     import { useI18n } from 'vue-i18n';
 
-    import ExtraCarDialog from '@/pages/driving/_components/ExtraCarDialog.vue';
+    import AddCarDialog from '@/pages/driving/_components/AddCarDialog.vue';
 
     import { useAppToast } from '@/composables/useAppToast';
     import { useCanEdit } from '@/composables/useCanEdit';
@@ -24,6 +24,7 @@
     const { t } = useI18n();
 
     const addingCar = ref(false);
+    const replacing = ref<{ index: number; playerId: string }>();
     const date = computed(() => plan.match.date.toDate());
     const editable = computed(() => canEdit.value && !plan.past);
     const excluded = computed(() => plan.match.driving?.excluded ?? []);
@@ -70,16 +71,9 @@
     const removeCar = (index: number) =>
         save({ drivers: plan.drivers.filter((_, i) => i !== index) });
 
-    // The next parent in the rotation takes over the car; with nobody left
-    // the place stays empty.
-    const cannotDrive = (index: number, playerId: string) => {
-        const { next } = plan;
-        return save({
-            drivers: next
-                ? plan.drivers.map((id, i) => (i === index ? next : id))
-                : plan.drivers.filter((_, i) => i !== index),
-            excluded: [...excluded.value, playerId],
-        });
+    const openCarDialog = (car?: { index: number; playerId: string }) => {
+        replacing.value = car;
+        addingCar.value = true;
     };
 
     const saveMeetingTime = (event: Event) =>
@@ -229,7 +223,10 @@
                         @click="
                             car.extra
                                 ? removeCar(index)
-                                : cannotDrive(index, car.playerId)
+                                : openCarDialog({
+                                      index,
+                                      playerId: car.playerId,
+                                  })
                         "
                     />
                 </li>
@@ -267,14 +264,15 @@
                 :label="t('driving.extraCar')"
                 size="lg"
                 variant="soft"
-                @click="addingCar = true"
+                @click="openCarDialog()"
             />
         </template>
 
-        <ExtraCarDialog
+        <AddCarDialog
             v-if="addingCar"
             v-model:open="addingCar"
             :plan="plan"
+            :replacing="replacing"
         />
     </article>
 </template>
