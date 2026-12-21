@@ -25,12 +25,14 @@ import {
 const openTrainingActions = (page: Page) =>
     page.getByRole('button', { name: 'Meer opties' }).click();
 
-/** Makes /training open its calendar on `month`, as a stored choice would. */
+/** Makes /training open its calendar on `month`, in every tab of the context. */
 const viewTrainingMonth = (page: Page, month: Dayjs) =>
-    page.addInitScript(
-        (value) => localStorage.setItem('trainingViewMonth', value),
-        month.format('YYYY-MM'),
-    );
+    page
+        .context()
+        .addInitScript(
+            (value) => sessionStorage.setItem('trainingViewMonth', value),
+            month.format('YYYY-MM'),
+        );
 
 const daysOf = (month: Dayjs) =>
     Array.from({ length: month.daysInMonth() }, (_, i) =>
@@ -430,5 +432,32 @@ test.describe('Training attendance table, signed out', () => {
             timeout: 15_000,
         });
         await expect(attendanceRegion(page)).toBeHidden();
+    });
+});
+
+test.describe('Training calendar month', () => {
+    test('is kept within a visit, but a new visit opens on this month', async ({
+        page,
+    }) => {
+        const today = `[data-date="${dayjs().format('YYYY-MM-DD')}"]`;
+        // Mid-month, so it never shows as a leading or trailing day.
+        const past = `[data-date="${dayjs().subtract(2, 'month').format('YYYY-MM')}-15"]`;
+
+        await page.goto('/training');
+        await expect(page.locator(today)).toBeVisible({ timeout: 15_000 });
+
+        const previous = page.getByTestId('calendar-previous-month');
+        await previous.click();
+        await previous.click();
+        await expect(page.locator(past)).toBeVisible();
+
+        await page.goto('/matches');
+        await page.goBack();
+        await expect(page.locator(past)).toBeVisible({ timeout: 15_000 });
+
+        const newVisit = await page.context().newPage();
+        await newVisit.goto('/training');
+        await expect(newVisit.locator(today)).toBeVisible({ timeout: 15_000 });
+        await newVisit.close();
     });
 });

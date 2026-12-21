@@ -77,6 +77,7 @@
                 icon="i-lucide-chevron-left"
                 size="sm"
                 variant="ghost"
+                data-testid="calendar-previous-month"
                 :aria-label="t('common.previousMonth')"
                 @click="prevMonth"
             />

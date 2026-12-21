@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { useStorage } from '@vueuse/core';
+    import { useSessionStorage } from '@vueuse/core';
     import dayjs from 'dayjs';
     import { computed, onMounted, watch } from 'vue';
 
@@ -24,8 +24,12 @@
     const VIEW_MONTH_KEY = 'trainingViewMonth';
 
     // The month currently shown in the calendar; the generator targets it.
-    // Persisted so navigating into a training and back restores the month.
-    const storedMonth = useStorage(VIEW_MONTH_KEY, dayjs().format('YYYY-MM'));
+    // Kept for the session only: navigating into a training and back restores
+    // the month, a new visit starts at the current one.
+    const storedMonth = useSessionStorage(
+        VIEW_MONTH_KEY,
+        dayjs().format('YYYY-MM'),
+    );
     const viewMonth = computed<Date>({
         get: () => dayjs(storedMonth.value).toDate(),
         set: (month) => (storedMonth.value = dayjs(month).format('YYYY-MM')),
