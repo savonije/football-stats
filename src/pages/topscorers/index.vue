@@ -29,7 +29,7 @@
         return playerStore
             .playersInSeason(seasonStore.currentSeason)
             .map((player) => {
-                const appearances = matchStore.periodAppearances.filter(
+                const appearances = matchStore.endedAppearances.filter(
                     (a) => a.playerId === player.id,
                 );
 
@@ -44,7 +44,7 @@
 
                 return {
                     ...player,
-                    matchCount: appearances.length,
+                    matchCount: appearances.filter((a) => a.present).length,
                     totalGoals,
                     goalkeeperCount,
                 };

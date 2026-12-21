@@ -30,10 +30,7 @@ export const usePlayerAppearances = (
     );
 
     const playerAppearances = computed(() =>
-        matchStore.appearances.filter(
-            (a) =>
-                a.playerId === playerId() && endedMatchIds.value.has(a.matchId),
-        ),
+        matchStore.endedAppearances.filter((a) => a.playerId === playerId()),
     );
 
     return { endedMatchIds, playerAppearances };

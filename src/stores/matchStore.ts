@@ -445,8 +445,11 @@ export const useMatchStore = defineStore('matchStore', {
                   )
                 : state.matches;
         },
-        periodAppearances(state): Appearance[] {
-            const ids = new Set(this.periodMatches.map((m) => m.id));
+        /** Player statistics only count matches that have ended. */
+        endedAppearances(state): Appearance[] {
+            const ids = new Set(
+                this.periodMatches.filter((m) => m.ended).map((m) => m.id),
+            );
             return state.appearances.filter((a) => ids.has(a.matchId));
         },
         presentPlayersWithNames: (state) => {
